@@ -9,12 +9,21 @@ import pandas as pd
 
 TABLE = "records"
 
+NUMBER_COLUMNS = ["stargazers_count", "forks_count", "open_issues_count", "size"]
+
 
 def load_csv(conn, csv_path):
     """Copy a CSV file into the records table (replacing what was there). Returns the number of rows."""
     df = pd.read_csv(csv_path)
     df.to_sql(TABLE, conn, if_exists="replace", index=False)
     return len(df)
+
+def table_exists(conn):
+    """Checks whether the table exists and returns either True or False"""
+    cur = conn.cursor()
+    row = cur.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", (TABLE,)).fetchone()
+    return row is not None
+        
 
 
 def get_columns(conn):
@@ -30,15 +39,31 @@ def get_all_records(conn):
 
 
 def count_records(conn):
+    """Counts and returns the number of rows in the database """
     cur = conn.cursor()
     cur.execute(f"SELECT COUNT(*) FROM {TABLE}")
     return cur.fetchone()[0]
 
 
-def _check_column(conn, column):
-    """A ? can protect a value but not a column NAME, so names are checked against the real list."""
-    if column not in get_columns(conn):
+def _check_column(conn, column, columns=None):
+    """A ? can protect a value but not a column NAME, so names are checked against the real list.
+    Pass columns to reuse a list you already have"""
+    if columns is None:
+        columns = get_columns(conn)
+    if column not in columns:
         raise ValueError(f"Unknown column: {column}")
+    
+def _check_value(column, value):
+    """Checks if column is a number column, checks if value is an integer then checks if value is below 0"""
+    if column not in NUMBER_COLUMNS:
+        return None
+    try:
+        value = int(value)
+    except ValueError:
+        raise ValueError(f"{column} must be a whole number")
+    if value < 0:
+        raise ValueError(f"{value} cannot be negative")
+
 
 
 def search_records(conn, column, text):
@@ -50,8 +75,10 @@ def search_records(conn, column, text):
 
 def add_record(conn, values):
     """INSERT one row. 'values' is a dictionary {column: value}."""
-    for column in values:
-        _check_column(conn, column)
+    columns = get_columns(conn)
+    for column, value in values.items():
+        _check_column(conn, column, columns)
+        _check_value(column, value)
     names = ", ".join(values)
     marks = ", ".join("?" for _ in values)
     cur = conn.cursor()
@@ -62,6 +89,7 @@ def add_record(conn, values):
 def update_record(conn, row_id, column, value):
     """UPDATE one value in one row. Returns how many rows changed (0 if the row_id does not exist)."""
     _check_column(conn, column)
+    _check_value(column, value)
     cur = conn.cursor()
     cur.execute(f"UPDATE {TABLE} SET {column} = ? WHERE rowid = ?", (value, row_id))
     conn.commit()
@@ -74,3 +102,6 @@ def delete_record(conn, row_id):
     cur.execute(f"DELETE FROM {TABLE} WHERE rowid = ?", (row_id,))
     conn.commit()
     return cur.rowcount
+
+
+

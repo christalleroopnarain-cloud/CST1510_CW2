@@ -21,6 +21,8 @@ from datetime import datetime, timedelta
 MAX_ATTEMPTS = 5
 LOCK_MINUTES = 5
 
+ROLES = ["user", "admin"]
+
 # ---- passwords (Week 9) -----------------------------------------------------
 
 def generate_hash(password):
@@ -113,6 +115,8 @@ def get_all_users(conn):
 
 def update_role(conn, username, new_role):
     """UPDATE one user's role."""
+    if new_role not in ROLES:
+        raise ValueError(f"{new_role} is invalid. Role should be either " + " or ".join(ROLES))
     cur = conn.cursor()
     cur.execute("UPDATE users SET role = ? WHERE username = ?", (new_role, username))
     conn.commit()
