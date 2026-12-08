@@ -2,9 +2,9 @@ import streamlit as st
 from app_model.session import init_session, login_session, logout_session
 from app_model.schema import create_user_table
 from app_model.db import connect_database
-from app_model.users import login_user, get_user, register_user
+from app_model.users import login_user, get_user, register_user, check_password
 
-
+PASSWORD_RULES = ["at least 8 characters", "an uppercase letter", "a lowercase letter", "a number", "a symbol"]
 
 st.set_page_config(page_title="Python Repo Explorer", page_icon="🐍")
 init_session()
@@ -36,11 +36,22 @@ else:
                 st.error(message)
 
     with register_tab:
-        with st.form("register_form"):
-            new_username = st.text_input("Choose a username")
-            new_password = st.text_input("Choose a password", type="password")
-            confirmed_password = st.text_input("Confirm the password", type="password")
-            registered = st.form_submit_button("Register")
+        new_username = st.text_input("Choose a username")
+        new_password = st.text_input("Choose a password", type="password")
+        if new_password:
+            problems = check_password(new_password)
+            rules_passed = len(PASSWORD_RULES) - len(problems)
+            fraction = rules_passed/len(PASSWORD_RULES)
+            st.progress(fraction, text=f"Strength: {rules_passed} of {len(PASSWORD_RULES)} ")
+
+            for rule in PASSWORD_RULES:
+                if rule in problems:
+                    st.write(f"❌ {rule}")
+                else:
+                    st.write(f"✅ {rule}")
+
+        confirmed_password = st.text_input("Confirm the password", type="password")
+        registered = st.button("Register")
         if registered:
             if new_password != confirmed_password:
                 st.error("The two passwords don't match.")
