@@ -3,13 +3,22 @@ from app_model.session import init_session, login_session, logout_session
 from app_model.schema import create_user_table
 from app_model.db import connect_database
 from app_model.users import login_user, get_user, register_user, check_password
+from app_model.records import table_exists, load_csv
+from pathlib import Path
 
+RAW_CSV = Path(__file__).parent / "DATA" / "raw.csv"
 PASSWORD_RULES = ["at least 8 characters", "an uppercase letter", "a lowercase letter", "a number", "a symbol"]
 
 st.set_page_config(page_title="Python Repo Explorer", page_icon="🐍")
 init_session()
 conn = connect_database()
 create_user_table(conn)
+
+if not table_exists(conn):
+    load_csv(conn, RAW_CSV)
+
+
+
 if st.session_state.logged_in:
     st.title(f"Welcome back {st.session_state.username}!")
     st.write(f"Your role: {st.session_state.role}")
