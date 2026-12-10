@@ -28,3 +28,10 @@ def require_login():
     if not st.session_state.logged_in:
         st.warning("Please login first and try again.")
         st.stop()
+
+def require_admin():
+    """Checks if user is admin, checks if they are logged in then checks their role"""
+    require_login()
+    if st.session_state.role != "admin":
+        st.error("You are not an admin.")
+        st.stop()
